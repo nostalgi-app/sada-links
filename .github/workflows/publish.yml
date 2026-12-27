@@ -1,0 +1,57 @@
+name: Publish the links
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-links
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Get the repo
+        uses: actions/checkout@v4
+
+      - name: Is there anything to publish?
+        id: check
+        run: python3 job.py check
+
+      - name: Sign in to Google without a secret
+        if: steps.check.outputs.changed == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/996970742759/locations/global/workloadIdentityPools/github/providers/sada-links
+          service_account: sada-deploy-probe@nostalgi-578d8.iam.gserviceaccount.com
+
+      - name: Publish
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          python3 -m pip install --quiet google-auth
+          python3 job.py publish
+
+      - name: Say it failed
+        if: failure() && steps.check.outputs.changed == 'true'
+        run: |
+          python3 -m pip install --quiet google-auth
+          python3 job.py failed || true
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Sada links"
+            echo ""
+            echo "- changed: ${{ steps.check.outputs.changed }}"
+            echo "- saved revision: ${{ steps.check.outputs.rev }}"
+            echo "- download: https://sada-sama.web.app/sada.zip"
+            echo "- state: https://sada-sama.web.app/app/publish.json"
+          } >> "$GITHUB_STEP_SUMMARY"
