@@ -25,17 +25,25 @@ Nothing the site serves changes until the last release call: the new zip is buil
 the runner, uploaded into a Hosting version nobody can see, and only then released. If a check
 after the release fails, the workflow re-releases the previous version itself.
 
-## Storage: old versions are deleted
+## Storage: only the live version is kept
 
 Hosting stores every version in full, and every version here carries the whole 107 MB zip. The free
-allowance is 10 GB, so about 90 publishes would fill it and the site would be switched off. That is
-why each successful run, after the new version is verified and released, deletes the older
-versions: one call per version, `DELETE https://firebasehosting.googleapis.com/v1beta1/sites/sada-sama/versions/<version id>`,
-for every version named in the newest 100 releases except two, the live one and the one before it
-(the rollback). The live version is never deleted. The delete runs strictly after the check that
-the served zip, the links file and the state file are correct. If a delete fails, the run still
-succeeds and the site is untouched: the version is left in place, the failure is logged in the
-run, and the next publish tries again.
+allowance is 10 GB, so about 90 publishes would fill it and the site would be switched off.
+
+So each successful run, after the new version is verified and released, deletes every other
+version of the site: one call per version,
+`DELETE https://firebasehosting.googleapis.com/v1beta1/sites/sada-sama/versions/<version id>`,
+then it lists the versions and the run says how many are left. The live version is never a delete
+target. The deletes happen strictly after the served zip, `/app/links.json` and `/app/publish.json`
+have been checked, so a build that fails verification is rolled back and nothing is deleted.
+
+If a delete fails, the run still succeeds and the site stays up on the live version; the versions
+that could not be deleted are named in the run, and the next publish tries again.
+
+**There is no older version to go back to.** After a successful publish the previous version is
+gone, by choice: it is what keeps the storage inside the free allowance. What protects a bad build
+is the check that runs before anything is released, not a rollback copy. A build that fails that
+check is rolled back to the version that is live at the time, which has not been deleted yet.
 
 ## What can start a run, and what that can and cannot do
 
