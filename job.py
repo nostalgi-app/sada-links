@@ -248,6 +248,36 @@ def status_doc(state, rev, **extra):
     return json.dumps(doc, indent=2).encode() + b'\n'
 
 
+def prune_versions(keep):
+    """Delete the old Hosting versions, so copies of the zip do not fill the free 10 GB.
+
+    Called only after the new version is verified and released. `keep` holds the live version and
+    the one before it, which is what a rollback would go back to. A failure here is logged and
+    never raised: the publish already succeeded, and nothing about the live site depends on it.
+    """
+    try:
+        rel = call(BASE + '/sites/' + SITE + '/releases?pageSize=100', 'GET')
+    except SystemExit:
+        log('pruning skipped: the release list could not be read')
+        return
+    names = []
+    for r in (rel.get('releases') or []):
+        n = (r.get('version') or {}).get('name')
+        if n and n not in names:
+            names.append(n)
+    deleted = 0
+    for n in names:
+        if n in keep:
+            continue
+        try:
+            call(BASE + '/' + n, 'DELETE')
+            deleted += 1
+            log('deleted old version ' + n)
+        except SystemExit:
+            log('left ' + n + ' in place: it could not be deleted')
+    log('pruned %d old version(s); kept %s' % (deleted, ', '.join(sorted(keep))))
+
+
 def cmd_publish():
     desired = json.load(open(DESIRED, encoding='utf-8'))
     rev = desired['rev']
@@ -381,6 +411,10 @@ def cmd_publish():
 
     log('verified: /sada.zip is %d bytes, sha256 %s, carries revision %d, and the site says it is live'
         % (os.path.getsize('served.zip'), zip_sha, rev))
+
+    # Everything above is done and proven. Only now, and never touching the live version or the one
+    # kept for a rollback, delete the versions that are no longer needed.
+    prune_versions({current['name'], version['name']})
 
 
 def cmd_failed():

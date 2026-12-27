@@ -25,6 +25,18 @@ Nothing the site serves changes until the last release call: the new zip is buil
 the runner, uploaded into a Hosting version nobody can see, and only then released. If a check
 after the release fails, the workflow re-releases the previous version itself.
 
+## Storage: old versions are deleted
+
+Hosting stores every version in full, and every version here carries the whole 107 MB zip. The free
+allowance is 10 GB, so about 90 publishes would fill it and the site would be switched off. That is
+why each successful run, after the new version is verified and released, deletes the older
+versions: one call per version, `DELETE https://firebasehosting.googleapis.com/v1beta1/sites/sada-sama/versions/<version id>`,
+for every version named in the newest 100 releases except two, the live one and the one before it
+(the rollback). The live version is never deleted. The delete runs strictly after the check that
+the served zip, the links file and the state file are correct. If a delete fails, the run still
+succeeds and the site is untouched: the version is left in place, the failure is logged in the
+run, and the next publish tries again.
+
 ## What can start a run, and what that can and cannot do
 
 The page holds a fine-grained GitHub token so it can ask for a run when she presses Save. The page
