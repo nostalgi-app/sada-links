@@ -251,7 +251,10 @@ def status_doc(state, rev, **extra):
 def list_versions():
     """Every version the site still has. Used to prove the cleanup left exactly one."""
     got = call(BASE + '/sites/' + SITE + '/versions?pageSize=50', 'GET')
-    return [(v.get('name'), v.get('status')) for v in (got.get('versions') or [])]
+    # A deleted version stays listed with the status DELETED for a while; it is gone, so it is not
+    # counted and never deleted twice.
+    return [(v.get('name'), v.get('status')) for v in (got.get('versions') or [])
+            if v.get('status') != 'DELETED']
 
 
 def prune_versions(keep):
