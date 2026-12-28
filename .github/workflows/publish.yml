@@ -1,13 +1,12 @@
 # Publishes the saved links to sada-sama, and nothing else.
 #
-# It runs only when something asks it to: the page dispatches it when she presses Save, and a
-# person can start it by hand. There is no schedule and no push trigger, so nothing runs unless
-# an edit happened.
+# It runs on a schedule, and a person can start it by hand. A run stops at once when the saved
+# revision is already the published one, so a quiet run only reads two small files.
 #
 # What it publishes is decided by one thing only: the links/current document in Firestore, which
-# only her signed-in account can write. The run reads that document itself; nothing in the request
-# that starts the run can change what gets published. The dispatch token in the page can start a
-# run and nothing else, so a copy of it cannot publish anything that did not come from her.
+# only her signed-in account can write. The run reads that document itself. No token lives in the
+# page any more, so nothing outside this repository can start a run and no copy of anything can
+# publish links she did not save.
 #
 # No secret is stored here. The run signs in to Google with this repository's own identity
 # (GitHub OIDC -> Google Workload Identity, provider sada-links) for the length of the run.
@@ -16,6 +15,9 @@ name: Publish the links
 
 on:
   workflow_dispatch:
+  schedule:
+    # Every five minutes. A run that finds nothing new stops after two small reads.
+    - cron: '*/5 * * * *'
 
 permissions:
   contents: read
